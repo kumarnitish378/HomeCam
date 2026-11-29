@@ -32,6 +32,20 @@ data class PairingInfo(
         } else base
     }
 
+    /** True when the camera has internet (HTTPS) access, which the web viewer needs. */
+    val hasWebAccess: Boolean
+        get() = remoteHost.isNotBlank() && certFp.isNotBlank() && token.isNotBlank()
+
+    /**
+     * Link that opens the browser viewer already paired with this camera, or null when
+     * internet access is off. The pairing data sits after '#', so it never reaches
+     * GitHub's servers: only the browser reads it.
+     */
+    fun toWebViewerUrl(base: String = com.example.core.WebOrigins.WEB_VIEWER_URL): String? {
+        if (!hasWebAccess) return null
+        return base + "#pair=" + URLEncoder.encode(toUriString(), "UTF-8").replace("+", "%20")
+    }
+
     companion object {
         fun fromUriString(raw: String): PairingInfo? {
             try {

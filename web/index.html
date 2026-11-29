@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213D">
+<meta name="referrer" content="no-referrer">
+<title>HomeCam Web Viewer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  @font-face { font-family: Figtree; src: url(fonts/figtree_regular.ttf); font-weight: 400; }
+  @font-face { font-family: Figtree; src: url(fonts/figtree_semibold.ttf); font-weight: 600; }
+  @font-face { font-family: Figtree; src: url(fonts/figtree_bold.ttf); font-weight: 700; }
+  :root {
+    --porcelain:#F3F5F7; --surface:#FFFFFF; --ink:#14213D; --slate:#6B7785; --mist:#E1E6EB;
+    --pebble:#A9B3BE; --teal:#0F9D8A; --teal-tint:#DDF3EF; --teal-deep:#0B6E61;
+    --red:#E5383B; --red-tint:#FCE4E4; --amber:#F2A33A; --amber-tint:#FDF0DC; --amber-deep:#8A5400;
+    --video:#0E1726; --scrim:rgba(14,23,38,.8);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--porcelain); color:var(--ink); font-family:Figtree, system-ui, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 16px; }
+  header.bar { display:flex; align-items:center; gap:12px; padding:8px 0 16px; }
+  header.bar img { width:36px; height:36px; border-radius:10px; }
+  header.bar h1 { font-size:20px; margin:0; font-weight:700; flex:1; }
+  .muted { color:var(--slate); }
+  .small { font-size:13px; }
+  .card { background:var(--surface); border-radius:16px; padding:16px; box-shadow:0 1px 2px rgba(20,33,61,.06); margin-bottom:14px; }
+  .btn { font:inherit; font-weight:600; border:0; border-radius:12px; padding:12px 16px; cursor:pointer;
+         background:var(--ink); color:#fff; display:inline-flex; align-items:center; gap:8px; justify-content:center; }
+  .btn.outline { background:transparent; color:var(--ink); border:1.5px solid var(--mist); }
+  .btn.teal { background:var(--teal); }
+  .btn.danger { background:transparent; color:var(--red); border:1.5px solid var(--red-tint); }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .btn.icon { padding:10px; border-radius:50%; width:44px; height:44px; background:var(--scrim); color:#fff; }
+  .btn.icon.on { background:var(--amber); color:var(--ink); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .grow { flex:1; }
+  textarea, input { font:inherit; width:100%; border:1.5px solid var(--mist); border-radius:12px; padding:12px; background:#fff; color:var(--ink); }
+  textarea { min-height:84px; resize:vertical; }
+  .cam { display:flex; align-items:center; gap:12px; cursor:pointer; }
+  .cam + .cam { border-top:1px solid var(--mist); padding-top:12px; margin-top:12px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--pebble); flex:none; }
+  .dot.ok { background:var(--teal); } .dot.bad { background:var(--red); } .dot.warn { background:var(--amber); }
+  .cam .name { font-weight:600; }
+  .video { position:relative; background:var(--video); border-radius:16px; overflow:hidden; aspect-ratio:4/3;
+           display:flex; align-items:center; justify-content:center; color:#fff; }
+  .video img#live { width:100%; height:100%; object-fit:contain; display:block; }
+  .video .overlay { position:absolute; inset:0; pointer-events:none; }
+  .chip { display:inline-flex; align-items:center; gap:6px; background:var(--scrim); color:#fff; font-size:12px;
+          font-weight:600; padding:5px 10px; border-radius:999px; }
+  .chip.live { background:var(--red); }
+  .top-left { position:absolute; top:12px; left:12px; display:flex; gap:6px; flex-wrap:wrap; }
+  .controls { position:absolute; right:12px; bottom:12px; display:flex; gap:8px; pointer-events:auto; }
+  .center-msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  .video:fullscreen { border-radius:0; aspect-ratio:auto; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:10px; }
+  .stat { background:var(--porcelain); border-radius:12px; padding:10px 12px; }
+  .stat b { display:block; font-size:17px; }
+  .stat span { font-size:12px; color:var(--slate); }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tab { font:inherit; font-weight:600; border:0; background:var(--porcelain); color:var(--slate); padding:8px 14px; border-radius:999px; cursor:pointer; }
+  .tab.active { background:var(--ink); color:#fff; }
+  .thumbs { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+  .thumb { background:var(--video); border-radius:10px; overflow:hidden; cursor:pointer; }
+  .thumb img { width:100%; aspect-ratio:4/3; object-fit:cover; display:block; }
+  .thumb div { font-size:12px; color:#fff; padding:6px 8px; }
+  .rec { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--mist); }
+  .rec:first-child { border-top:0; }
+  .notice { border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.45; }
+  .notice.amber { background:var(--amber-tint); color:var(--amber-deep); }
+  .notice.red { background:var(--red-tint); color:#8f1d1f; }
+  .notice.teal { background:var(--teal-tint); color:var(--teal-deep); }
+  ol.steps { margin:8px 0 0; padding-left:20px; } ol.steps li { margin:4px 0; }
+  code.fp { font-size:11px; word-break:break-all; display:block; background:var(--porcelain); padding:8px; border-radius:8px; margin-top:6px; color:var(--ink); }
+  video.player { width:100%; border-radius:12px; background:#000; margin-top:10px; }
+  .hidden { display:none !important; }
+  #scanBox video { width:100%; border-radius:12px; background:#000; margin-top:10px; }
+  a { color:var(--teal-deep); }
+  a.btn { text-decoration:none; }
+  .video img#live:not([src]) { visibility:hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <img src="icons/icon-192.png" alt="">
+    <h1 id="title">HomeCam</h1>
+    <button class="btn outline hidden" id="backBtn">Cameras</button>
+  </header>
+
+  <!-- ===== Camera list ===== -->
+  <section id="listView">
+    <div class="card" id="camList"></div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:6px">Add a camera</div>
+      <div class="small muted" style="margin-bottom:10px">
+        On the camera phone: <b>Pair a viewer → Share web viewer link</b> and open that link here.
+        Or paste the pairing link (homecam://pair…) below. Internet access (IPv6) must be on in the camera's settings.
+      </div>
+      <textarea id="pasteBox" placeholder="Paste the pairing link or web viewer link"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="addBtn">Add camera</button>
+        <button class="btn outline hidden" id="scanBtn">Scan QR code</button>
+      </div>
+      <div id="addMsg" class="small" style="margin-top:8px"></div>
+      <div id="scanBox" class="hidden">
+        <video id="scanVideo" playsinline muted></video>
+        <button class="btn outline" id="scanStop" style="margin-top:8px">Stop scanning</button>
+      </div>
+    </div>
+
+    <p class="small muted">
+      Cameras are saved only in this browser. The access code is never sent anywhere except to your camera.
+    </p>
+  </section>
+
+  <!-- ===== Live view ===== -->
+  <section id="liveView" class="hidden">
+    <div class="video" id="videoBox">
+      <img id="live" alt="Live camera">
+      <div class="overlay">
+        <div class="top-left">
+          <span class="chip live hidden" id="liveChip">● LIVE</span>
+          <span class="chip hidden" id="fpsChip"></span>
+          <span class="chip hidden" id="recChip">● REC</span>
+        </div>
+        <div class="center-msg" id="videoMsg">Connecting…</div>
+        <div class="controls">
+          <button class="btn icon" id="audioBtn" title="Listen" aria-label="Listen">🔈</button>
+          <button class="btn icon" id="torchBtn" title="Torch" aria-label="Torch">🔦</button>
+          <button class="btn icon" id="lensBtn" title="Switch camera" aria-label="Switch camera">🔄</button>
+          <button class="btn icon" id="shotBtn" title="Save snapshot" aria-label="Save snapshot">📷</button>
+          <button class="btn icon" id="fullBtn" title="Full screen" aria-label="Full screen">⛶</button>
+        </div>
+      </div>
+    </div>
+    <audio id="audio" class="hidden"></audio>
+
+    <div id="trustCard" class="card hidden">
+      <div class="notice amber">
+        <b>This browser can't reach the camera yet.</b> Usually the browser just needs to trust the camera's
+        own security certificate once.
+        <ol class="steps">
+          <li>Tap <b>Open camera</b>. A new tab opens with a security warning.</li>
+          <li>Tap <b>Advanced → Proceed</b> (Chrome) or <b>Show details → visit this website</b> (Safari).</li>
+          <li>When you see text starting with <code>{"name"</code>, come back and tap <b>Try again</b>.</li>
+        </ol>
+        <div class="small" style="margin-top:8px">To be sure it's your camera, the certificate's SHA-256 should be:
+          <code class="fp" id="fpText"></code></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <a class="btn teal" id="trustLink" target="_blank" rel="noopener noreferrer">Open camera</a>
+        <button class="btn outline" id="retryBtn">Try again</button>
+      </div>
+      <div class="small muted" style="margin-top:10px">
+        If it still fails: check that the camera is streaming with internet access on, and that this
+        network has IPv6 (mobile data usually does).
+      </div>
+    </div>
+
+    <div id="errCard" class="card hidden"><div class="notice red" id="errText"></div></div>
+
+    <div class="card" id="statsCard">
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="card" id="tabsCard">
+      <div class="tabs">
+        <button class="tab active" data-tab="motion">Motion</button>
+        <button class="tab" data-tab="recordings">Recordings</button>
+        <button class="tab" data-tab="camera">Camera</button>
+      </div>
+      <div id="tab-motion"></div>
+      <div id="tab-recordings" class="hidden"></div>
+      <div id="tab-camera" class="hidden">
+        <div class="small muted" id="camInfo" style="margin-bottom:12px"></div>
+        <button class="btn danger" id="removeBtn">Remove from this browser</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const STORE = 'homecam.cameras.v1';
+
+// ---------- storage ----------
+function loadCams() { try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; } }
+function saveCams(list) { try { localStorage.setItem(STORE, JSON.stringify(list)); } catch {} }
+let cams = loadCams();
+
+// ---------- pairing ----------
+// Same format the app's QR code uses: homecam://pair?name=..&host=..&port=..&t=..&rh=..&rp=..&fp=..
+function decodeParam(v) { return decodeURIComponent(v.replace(/\+/g, ' ')); }
+function parsePairing(raw) {
+  raw = (raw || '').trim();
+  if (!raw) return null;
+  const hash = raw.indexOf('#pair=');
+  if (hash >= 0) raw = decodeParam(raw.slice(hash + 6));
+  if (!raw.startsWith('homecam://pair')) return null;
+  const q = {};
+  (raw.split('?')[1] || '').split('&').forEach((kv) => {
+    const i = kv.indexOf('=');
+    if (i > 0) q[decodeParam(kv.slice(0, i))] = decodeParam(kv.slice(i + 1));
+  });
+  if (!q.t) return { error: 'This link has no access code.' };
+  if (!q.rh || !q.fp) return { error: 'Internet access is off on this camera. Turn on "Internet access (IPv6)" in its settings, then share the link again.' };
+  return {
+    id: q.fp.toLowerCase() + ':' + q.t.slice(0, 6),
+    name: q.name || 'HomeCam',
+    host: q.rh, port: parseInt(q.rp, 10) || 8443,
+    token: q.t, fp: q.fp.toLowerCase(),
+  };
+}
+function addCamera(cam) {
+  const i = cams.findIndex((c) => c.fp === cam.fp);   // same camera: replace (new code / address)
+  if (i >= 0) cams[i] = { ...cams[i], ...cam }; else cams.push(cam);
+  saveCams(cams);
+  return cams.find((c) => c.fp === cam.fp);
+}
+
+// ---------- network ----------
+const hostForUrl = (h) => (h.includes(':') && !h.startsWith('[')) ? `[${h}]` : h;
+const base = (c) => `https://${hostForUrl(c.host)}:${c.port}`;
+const url = (c, path, extra = '') => `${base(c)}${path}${path.includes('?') ? '&' : '?'}t=${encodeURIComponent(c.token)}${extra}`;
+
+class CamError extends Error { constructor(kind, msg) { super(msg); this.kind = kind; } }
+async function call(c, path, opts = {}) {
+  let res;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), opts.timeout || 8000);
+  try {
+    res = await fetch(url(c, path), { method: opts.method || 'GET', signal: ctl.signal, cache: 'no-store' });
+  } catch (e) {
+    throw new CamError('network', 'Could not reach the camera');   // also what an untrusted certificate looks like
+  } finally { clearTimeout(timer); }
+  if (res.status === 401) throw new CamError('auth', 'The camera refused the access code. It was probably changed: pair this browser again.');
+  if (!res.ok) throw new CamError('http', (await res.text().catch(() => '')) || `Camera answered ${res.status}`);
+  return res;
+}
+const getJson = async (c, path) => (await call(c, path)).json();
+
+// ---------- list view ----------
+function renderList() {
+  $('title').textContent = 'HomeCam';
+  $('backBtn').classList.add('hidden');
+  const box = $('camList');
+  box.innerHTML = '';
+  if (!cams.length) {
+    box.innerHTML = '<div class="muted">No cameras yet. Add one below.</div>';
+    return;
+  }
+  cams.forEach((c) => {
+    const row = document.createElement('div');
+    row.className = 'cam';
+    row.innerHTML = '<span class="dot"></span><div class="grow"><div class="name"></div><div class="small muted sub">Checking…</div></div><span class="muted">›</span>';
+    row.querySelector('.name').textContent = c.name;
+    row.onclick = () => openCamera(c.fp);
+    box.appendChild(row);
+    getJson(c, '/status').then((s) => {
+      row.querySelector('.dot').className = 'dot ok';
+      row.querySelector('.sub').textContent = `Online · ${s.fps} fps · battery ${s.battery}%`;
+    }).catch((e) => {
+      row.querySelector('.dot').className = 'dot ' + (e.kind === 'network' ? 'warn' : 'bad');
+      row.querySelector('.sub').textContent = e.kind === 'network' ? 'Not reachable yet. Tap to connect' : e.message;
+    });
+  });
+}
+
+$('addBtn').onclick = () => {
+  const p = parsePairing($('pasteBox').value);
+  const msg = $('addMsg');
+  if (!p) { msg.textContent = "That doesn't look like a HomeCam pairing link."; msg.style.color = 'var(--red)'; return; }
+  if (p.error) { msg.textContent = p.error; msg.style.color = 'var(--red)'; return; }
+  const cam = addCamera(p);
+  $('pasteBox').value = ''; msg.textContent = '';
+  openCamera(cam.fp);
+};
+
+// QR scanning where the browser supports it (Chrome on Android, etc.)
+let scanStream = null;
+if ('BarcodeDetector' in window && navigator.mediaDevices) $('scanBtn').classList.remove('hidden');
+$('scanBtn').onclick = async () => {
+  try {
+    const detector = new BarcodeDetector({ formats: ['qr_code'] });
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const v = $('scanVideo'); v.srcObject = scanStream; await v.play();
+    $('scanBox').classList.remove('hidden');
+    const tick = async () => {
+      if (!scanStream) return;
+      try {
+        const codes = await detector.detect(v);
+        if (codes.length) { $('pasteBox').value = codes[0].rawValue; stopScan(); $('addBtn').click(); return; }
+      } catch {}
+      setTimeout(tick, 250);
+    };
+    tick();
+  } catch (e) { $('addMsg').textContent = 'Camera not available for scanning: ' + e.message; stopScan(); }
+};
+function stopScan() {
+  if (scanStream) scanStream.getTracks().forEach((t) => t.stop());
+  scanStream = null; $('scanBox').classList.add('hidden');
+}
+$('scanStop').onclick = stopScan;
+
+// ---------- live view ----------
+let cur = null;          // camera being watched
+let streamCtl = null;    // AbortController of the MJPEG fetch
+let statusTimer = null;
+let retryTimer = null;
+let lastStatus = null;
+let frameCount = 0, lastFrameAt = 0, fpsShown = 0;
+
+function showMsg(text) { const m = $('videoMsg'); m.textContent = text || ''; m.classList.toggle('hidden', !text); }
+
+function openCamera(fp) {
+  cur = cams.find((c) => c.fp === fp);
+  if (!cur) return renderList();
+  stopScan();
+  $('listView').classList.add('hidden');
+  $('liveView').classList.remove('hidden');
+  $('backBtn').classList.remove('hidden');
+  $('title').textContent = cur.name;
+  $('fpText').textContent = cur.fp.match(/.{2}/g).join(':').toUpperCase();
+  $('trustLink').href = url(cur, '/status');
+  $('camInfo').textContent = `Address: ${base(cur)}`;
+  $('live').removeAttribute('src');
+  showConnected(false);
+  selectTab('motion');
+  connect();
+}
+
+function closeCamera() {
+  stopStream(); stopAudio();
+  clearInterval(statusTimer); statusTimer = null;
+  clearTimeout(retryTimer);
+  cur = null; lastStatus = null;
+  $('liveView').classList.add('hidden');
+  $('listView').classList.remove('hidden');
+  renderList();
+}
+$('backBtn').onclick = closeCamera;
+
+async function connect() {
+  clearTimeout(retryTimer);
+  $('trustCard').classList.add('hidden');
+  $('errCard').classList.add('hidden');
+  showMsg('Connecting…');
+  try {
+    const s = await getJson(cur, '/status');
+    onStatus(s);
+    showConnected(true);
+    startStream();
+    loadMotion();
+    clearInterval(statusTimer);
+    statusTimer = setInterval(pollStatus, 4000);
+  } catch (e) { onFail(e); }
+}
+$('retryBtn').onclick = connect;
+
+function showConnected(on) {
+  $('statsCard').classList.toggle('hidden', !on);
+  $('tabsCard').classList.toggle('hidden', !on);
+}
+
+function onFail(e) {
+  stopStream();
+  showConnected(false);
+  clearInterval(statusTimer); statusTimer = null;
+  setLive(false);
+  if (e.kind === 'network') {
+    showMsg('Not connected');
+    $('trustCard').classList.remove('hidden');
+    // Keep trying quietly: covers a camera that restarts or a network that comes back
+    const cam = cur;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => { if (cur === cam && !document.hidden && !streamCtl) connect(); }, 10000);
+  }
+  else { showMsg(''); $('errText').textContent = e.message; $('errCard').classList.remove('hidden'); }
+}
+
+async function pollStatus() {
+  if (!cur || document.hidden) return;
+  try { onStatus(await getJson(cur, '/status')); }
+  catch (e) { if (e.kind !== 'network') onFail(e); }
+}
+
+function onStatus(s) {
+  lastStatus = s;
+  // Keep the saved address current (new IPv6 prefix, new port), like the app does
+  if (s.remoteEnabled && s.remoteHost && s.certFp === cur.fp &&
+      (s.remoteHost !== cur.host || s.remotePort !== cur.port)) {
+    cur.host = s.remoteHost; cur.port = s.remotePort || cur.port; addCamera(cur);
+  }
+  if (s.name && s.name !== cur.name) { cur.name = s.name; addCamera(cur); $('title').textContent = s.name; }
+  $('torchBtn').classList.toggle('on', !!s.torchOn);
+  $('recChip').classList.toggle('hidden', !s.recording);
+  const ago = s.lastMotion ? timeAgo(s.lastMotion) : 'none';
+  const items = [
+    ['Battery', `${s.battery}%${s.isCharging ? ' ⚡' : ''}`],
+    ['Temperature', `${Number(s.temperature).toFixed(1)} °C${s.isHeatThrottled ? ' (hot)' : ''}`],
+    ['Viewers', s.viewers],
+    ['Last motion', s.motionEnabled ? ago : 'off'],
+    ['Lens', s.lensFacing === 'FRONT' ? 'Front' : 'Back'],
+    ['Recording', s.recording ? `${(s.recordingUsedBytes / 1073741824).toFixed(2)} GB` : 'off'],
+  ];
+  const st = $('stats'); st.innerHTML = '';
+  items.forEach(([k, v]) => { const d = document.createElement('div'); d.className = 'stat'; d.innerHTML = '<b></b><span></span>'; d.querySelector('b').textContent = v; d.querySelector('span').textContent = k; st.appendChild(d); });
+  const problem = s.cameraError || s.recordingError;
+  if (problem) { $('errText').textContent = problem; $('errCard').classList.remove('hidden'); }
+}
+
+function timeAgo(ms) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return `${s}s ago`; if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`; return new Date(ms).toLocaleDateString();
+}
+
+function setLive(on) {
+  $('liveChip').classList.toggle('hidden', !on);
+  $('fpsChip').classList.toggle('hidden', !on);
+}
+
+// MJPEG over fetch: lets us count frames, notice a stalled stream and reconnect.
+function stopStream() { if (streamCtl) streamCtl.abort(); streamCtl = null; }
+function concat(a, b) { const out = new Uint8Array(a.length + b.length); out.set(a); out.set(b, a.length); return out; }
+function indexOfSeq(buf, seq, from) {
+  outer: for (let i = from; i <= buf.length - seq.length; i++) {
+    for (let j = 0; j < seq.length; j++) if (buf[i + j] !== seq[j]) continue outer;
+    return i;
+  }
+  return -1;
+}
+const CRLF2 = [13, 10, 13, 10];
+
+async function startStream() {
+  stopStream();
+  const ctl = new AbortController(); streamCtl = ctl;
+  const img = $('live');
+  let prevUrl = null;
+  lastFrameAt = Date.now();
+  const watchdog = setInterval(() => {
+    // The camera ends a stream after 8 s without frames; a dead network gives no signal at all
+    if (Date.now() - lastFrameAt > 12000) ctl.abort();
+    fpsShown = frameCount / 2; frameCount = 0;
+    $('fpsChip').textContent = `${fpsShown.toFixed(fpsShown < 10 ? 1 : 0)} fps`;
+  }, 2000);
+  try {
+    const res = await fetch(url(cur, '/stream.mjpg'), { signal: ctl.signal, cache: 'no-store' });
+    if (res.status === 401) throw new CamError('auth', 'The camera refused the access code. Pair this browser again.');
+    if (!res.ok || !res.body) throw new CamError('http', `Stream failed (${res.status})`);
+    const reader = res.body.getReader();
+    let buf = new Uint8Array(0);
+    const dec = new TextDecoder();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf = buf.length ? concat(buf, value) : value;
+      for (;;) {
+        const h = indexOfSeq(buf, CRLF2, 0);
+        if (h < 0) break;
+        const head = dec.decode(buf.subarray(0, h));
+        const m = /content-length:\s*(\d+)/i.exec(head);
+        if (!m) { buf = buf.subarray(h + 4); continue; }
+        const len = parseInt(m[1], 10), start = h + 4;
+        if (buf.length < start + len) break;
+        const jpeg = buf.slice(start, start + len);
+        buf = buf.subarray(start + len);
+        const u = URL.createObjectURL(new Blob([jpeg], { type: 'image/jpeg' }));
+        img.onload = () => { if (prevUrl && prevUrl !== u) URL.revokeObjectURL(prevUrl); prevUrl = u; };
+        img.src = u;
+        frameCount++; lastFrameAt = Date.now();
+        if (frameCount === 1) { showMsg(''); setLive(true); }
+      }
+    }
+  } catch (e) {
+    if (e instanceof CamError && e.kind === 'auth') { clearInterval(watchdog); return onFail(e); }
+  } finally { clearInterval(watchdog); }
+  // Stream ended or stalled: reconnect while this camera is still open and the tab is visible
+  if (streamCtl === ctl) {
+    streamCtl = null; setLive(false);
+    if (cur && !document.hidden) { showMsg('Reconnecting…'); setTimeout(() => { if (cur && !streamCtl) connect(); }, 1500); }
+  }
+}
+
+// Save the camera's data and battery when nobody is looking
+document.addEventListener('visibilitychange', () => {
+  if (!cur) return;
+  if (document.hidden) { stopStream(); setLive(false); }
+  else if (!streamCtl) connect();
+});
+
+// ---------- controls ----------
+async function control(path) {
+  try { await call(cur, path, { method: 'POST' }); setTimeout(pollStatus, 400); }
+  catch (e) { onFail(e); }
+}
+$('torchBtn').onclick = () => control(`/control/torch?on=${lastStatus && lastStatus.torchOn ? 0 : 1}`);
+$('lensBtn').onclick = () => control(`/control/lens?facing=${lastStatus && lastStatus.lensFacing === 'FRONT' ? 'back' : 'front'}`);
+$('shotBtn').onclick = async () => {
+  try {
+    const blob = await (await call(cur, '/snapshot.jpg', { timeout: 10000 })).blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${cur.name.replace(/[^\w-]+/g, '_')}_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { alertInline(e.message); }
+};
+$('fullBtn').onclick = () => {
+  const box = $('videoBox');
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (box.requestFullscreen) box.requestFullscreen().catch(() => {});
+  else if ($('live').webkitEnterFullscreen) $('live').webkitEnterFullscreen();
+};
+function alertInline(msg) { $('errText').textContent = msg; $('errCard').classList.remove('hidden'); setTimeout(() => $('errCard').classList.add('hidden'), 6000); }
+
+// Audio: the camera streams endless 16 kHz WAV
+function stopAudio() { const a = $('audio'); a.pause(); a.removeAttribute('src'); a.load(); $('audioBtn').classList.remove('on'); $('audioBtn').textContent = '🔈'; }
+$('audioBtn').onclick = async () => {
+  const a = $('audio');
+  if (a.src) return stopAudio();
+  if (lastStatus && lastStatus.audioProblem) return alertInline(lastStatus.audioProblem);
+  a.src = url(cur, '/audio.wav', '&_=' + Date.now());
+  try { await a.play(); $('audioBtn').classList.add('on'); $('audioBtn').textContent = '🔊'; }
+  catch (e) { stopAudio(); alertInline('Could not play the camera audio in this browser.'); }
+};
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach((t) => t.onclick = () => selectTab(t.dataset.tab));
+function selectTab(name) {
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
+  ['motion', 'recordings', 'camera'].forEach((n) => $('tab-' + n).classList.toggle('hidden', n !== name));
+  if (!cur) return;
+  if (name === 'motion') loadMotion();
+  if (name === 'recordings') loadRecordings();
+}
+
+async function loadMotion() {
+  const box = $('tab-motion');
+  try {
+    const list = await getJson(cur, '/motion');
+    box.innerHTML = '';
+    if (!list.length) { box.innerHTML = '<div class="muted small">No motion snapshots yet.</div>'; return; }
+    const grid = document.createElement('div'); grid.className = 'thumbs';
+    list.slice().sort((a, b) => b.timestamp - a.timestamp).forEach((m) => {
+      const d = document.createElement('div'); d.className = 'thumb';
+      const im = document.createElement('img'); im.loading = 'lazy'; im.alt = 'Motion';
+      im.src = url(cur, '/motion/' + encodeURIComponent(m.fileName));
+      const cap = document.createElement('div'); cap.textContent = new Date(m.timestamp).toLocaleString();
+      d.append(im, cap);
+      d.onclick = () => window.open(im.src, '_blank', 'noopener,noreferrer');
+      grid.appendChild(d);
+    });
+    box.appendChild(grid);
+  } catch (e) { box.innerHTML = '<div class="muted small"></div>'; box.firstChild.textContent = e.message; }
+}
+
+function recTime(name) {
+  // seg_20261130_004012.mp4 style names -> readable time, else the name itself
+  const m = /(\d{4})(\d{2})(\d{2})[_-]?(\d{2})(\d{2})(\d{2})/.exec(name);
+  return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).toLocaleString() : name;
+}
+async function loadRecordings() {
+  const box = $('tab-recordings');
+  try {
+    const list = await getJson(cur, '/recordings');
+    box.innerHTML = '';
+    if (!list.length) { box.innerHTML = '<div class="muted small">No recordings. Turn on loop recording in the camera settings.</div>'; return; }
+    const player = document.createElement('video'); player.className = 'player hidden'; player.controls = true; player.playsInline = true;
+    box.appendChild(player);
+    list.forEach((r) => {
+      const row = document.createElement('div'); row.className = 'rec';
+      row.innerHTML = '<div class="grow"><div class="t" style="font-weight:600"></div><div class="small muted s"></div></div>';
+      row.querySelector('.t').textContent = recTime(r.name);
+      row.querySelector('.s').textContent = `${(r.size / 1048576).toFixed(1)} MB${r.inProgress ? ' · recording now' : ''}`;
+      if (!r.inProgress) {
+        const play = document.createElement('button'); play.className = 'btn outline'; play.textContent = 'Play';
+        play.onclick = () => { player.src = url(cur, '/recordings/' + encodeURIComponent(r.name)); player.classList.remove('hidden'); player.play().catch(() => {}); player.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+        const dl = document.createElement('a'); dl.className = 'btn outline'; dl.textContent = 'Save';
+        dl.href = url(cur, '/recordings/' + encodeURIComponent(r.name)); dl.download = r.name; dl.rel = 'noreferrer';
+        row.append(play, dl);
+      }
+      box.appendChild(row);
+    });
+  } catch (e) { box.innerHTML = '<div class="muted small"></div>'; box.firstChild.textContent = e.message; }
+}
+
+$('removeBtn').onclick = () => {
+  if (!cur || !confirm(`Remove "${cur.name}" from this browser?`)) return;
+  cams = cams.filter((c) => c.fp !== cur.fp); saveCams(cams); closeCamera();
+};
+
+// ---------- start ----------
+(function init() {
+  // Opened from "Share web viewer link": #pair=<homecam://pair...>
+  if (location.hash.startsWith('#pair=')) {
+    const p = parsePairing(location.hash);
+    history.replaceState(null, '', location.pathname + location.search);   // drop the access code from the address bar
+    if (p && !p.error) { const cam = addCamera(p); return openCamera(cam.fp); }
+    renderList();
+    $('addMsg').textContent = p && p.error ? p.error : "That link doesn't look like a HomeCam pairing link.";
+    $('addMsg').style.color = 'var(--red)';
+    return;
+  }
+  renderList();
+  if (cams.length === 1) openCamera(cams[0].fp);
+})();
+</script>
+</body>
+</html>
