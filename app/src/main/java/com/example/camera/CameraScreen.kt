@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.FiberManualRecord
 import androidx.compose.material.icons.outlined.Key
@@ -676,6 +677,41 @@ fun PairViewerScreen(
                 Spacer(Modifier.width(8.dp))
                 Text("Copy pairing link", style = MaterialTheme.typography.labelLarge)
             }
+
+            // Browser viewer: works over the internet (HTTPS) address only
+            val webLink = remember(pairingLink) {
+                com.example.pairing.PairingInfo.fromUriString(pairingLink)?.toWebViewerUrl()
+            }
+            OutlinedButton(
+                onClick = {
+                    webLink?.let { link ->
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "HomeCam web viewer")
+                            putExtra(Intent.EXTRA_TEXT, link)
+                        }
+                        context.startActivity(Intent.createChooser(send, "Share web viewer link"))
+                    }
+                },
+                enabled = webLink != null,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+            ) {
+                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Share web viewer link", style = MaterialTheme.typography.labelLarge)
+            }
+            Text(
+                if (webLink != null)
+                    "Opens the camera in any browser. Keep it private: the link holds the access code."
+                else
+                    "Turn on Internet access (IPv6) in camera settings to watch from a browser.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Slate,
+                textAlign = TextAlign.Center
+            )
 
             Section {
                 ListRow(

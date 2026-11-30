@@ -32,6 +32,7 @@ Click a picture to open the video on GitHub, where it plays in the browser.
 - [Install](#install)
 - [Pairing and watching](#pairing-and-watching)
 - [Ways to connect](#ways-to-connect)
+- [Web viewer (browser)](#web-viewer-browser)
 - [Recording](#recording)
 - [Motion detection](#motion-detection)
 - [Updates](#updates)
@@ -147,6 +148,23 @@ https://[<camera-ipv6>]:8443/status?t=<token>
 
 A "connection is not private" warning means the port is open (the certificate is self-signed, which is expected). A timeout means the router is blocking it.
 
+## Web viewer (browser)
+
+Watch a camera from any browser on a laptop, tablet or a phone without the app: **https://kumarnitish378.github.io/HomeCam/**
+
+It needs **Internet access (IPv6)** turned on in the camera (see above). A page on GitHub Pages is HTTPS, and browsers don't let an HTTPS page load plain-HTTP LAN or Tailscale addresses, so the page always connects to the camera's HTTPS address on port 8443.
+
+1. On the camera phone: **Pair a viewer → Share web viewer link**, and send the link to the device you want to watch from. You can also paste the normal pairing link on the page, or scan the QR code with the page in Chrome on Android.
+2. Open the link. The first time, the page says the browser can't reach the camera yet. Tap **Open camera**, accept the certificate warning (**Advanced → Proceed** in Chrome, **Show details → visit this website** in Safari), come back and tap **Try again**. The page shows the certificate's SHA-256 so you can check it's your camera.
+3. You get live video, audio, torch, lens switch, snapshots, the motion snapshots and loop recordings.
+
+How it's kept private:
+- The pairing data sits after `#` in the link, so it never reaches GitHub. The page removes it from the address bar and keeps the camera only in that browser's storage (**Camera → Remove from this browser** clears it).
+- The token is still checked on every request. The camera answers browser requests (CORS) only from `https://*.github.io` pages and `localhost`.
+- A browser can't pin the certificate the way the app does. You approve it once yourself, so compare the fingerprint when you do.
+
+The page is the `web/` folder and is published by `.github/workflows/pages.yml`. One-time setup: repo **Settings → Pages → Source: GitHub Actions**. To try it locally: `cd web && python3 -m http.server 8000`, then open `http://localhost:8000`.
+
 ---
 
 ## Recording
@@ -231,6 +249,7 @@ curl -H "Authorization: Bearer $TOKEN" http://192.168.31.232:8080/status
 - **Token on every request.** It's a 32-byte random token compared in constant time. An address is blocked for 10 minutes after 10 wrong tokens in 60 seconds.
 - **Source allow-list on port 8080.** Only Tailscale (`100.64.0.0/10`), private LAN ranges and localhost are accepted. **Tailscale only** mode drops LAN access too. The server listens on IPv4 only, so the phone's public IPv6 address can't reach it.
 - **Internet route is HTTPS only.** The camera's private key never leaves the Android Keystore, and viewers accept only the certificate whose fingerprint they got from the QR code.
+- **Web viewer** uses only the HTTPS route, with the token, and the camera allows browser (CORS) access only from GitHub Pages and localhost origins.
 - **Plain HTTP on the LAN.** Anyone on your Wi-Fi could see the token in transit. Use **Tailscale only** mode on networks you don't trust.
 - **Motion snapshots and recordings stay in app storage** and are served only to authenticated viewers.
 
@@ -327,6 +346,7 @@ app/src/main/java/com/example/
 │   ├── Settings.kt            DataStore settings (camera, motion, recording, remote)
 │   ├── AuthToken.kt           Token generation, constant-time check, rate limit
 │   ├── NetUtils.kt            LAN / Tailscale / global IPv6 discovery, allow-list
+│   ├── WebOrigins.kt          Browser origins allowed to call the camera (CORS)
 │   └── TlsIdentity.kt         Keystore EC key + self-signed cert for HTTPS
 ├── camera/
 │   ├── CameraStreamService.kt Foreground service: camera, server, recorder, remote
@@ -345,6 +365,8 @@ app/src/main/java/com/example/
 │   └── RecordingsSheet.kt     Recording settings + segment list and playback
 ├── pairing/                   QR generation and scanning
 └── update/                    In-app updater (GitHub Releases)
+
+web/                           Browser viewer, published to GitHub Pages
 ```
 
 The original design document is [`public/assets/aistudio/HomeCam_Android_Camera___Viewer_App_4107a5b3.pdf`](public/assets/aistudio/HomeCam_Android_Camera___Viewer_App_4107a5b3.pdf).

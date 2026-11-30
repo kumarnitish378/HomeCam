@@ -4,14 +4,18 @@ import android.content.Context
 import com.example.core.AuthToken
 import com.example.core.NetUtils
 import com.example.core.SettingsRepository
+import com.example.core.WebOrigins
 import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.origin
+import io.ktor.server.request.httpMethod
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondBytes
 import io.ktor.server.response.respondBytesWriter
@@ -47,6 +51,25 @@ class MjpegServer(
         if (server != null) return
 
         server = embeddedServer(CIO, port = port, host = "0.0.0.0") {
+            // Lets the web viewer (GitHub Pages) read responses. Access still needs the token;
+            // this only tells the browser which pages may see the answers.
+            intercept(ApplicationCallPipeline.Plugins) {
+                val origin = call.request.headers["Origin"]
+                if (origin != null && WebOrigins.isAllowed(origin)) {
+                    val h = call.response.headers
+                    h.append("Access-Control-Allow-Origin", origin)
+                    h.append("Vary", "Origin")
+                    if (call.request.httpMethod == HttpMethod.Options) {
+                        h.append("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                        h.append("Access-Control-Allow-Headers", "Authorization")
+                        h.append("Access-Control-Allow-Private-Network", "true")
+                        h.append("Access-Control-Max-Age", "600")
+                        call.respond(HttpStatusCode.NoContent)
+                        finish()
+                    }
+                }
+            }
+
             routing {
                 // Live MJPEG streaming endpoint
                 get("/stream.mjpg") {
